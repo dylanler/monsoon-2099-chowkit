@@ -1,0 +1,341 @@
+import './style.css'
+import { setup, $, icon } from './menu'
+import { AudioEngine } from './audio'
+import { Input } from './input'
+import type { Game } from './game'
+
+const weather = setup()
+const audio = new AudioEngine()
+const input = new Input((code) => game?.action(code), pause)
+const modal = $<HTMLDialogElement>('overlay')
+const body = $('contents')
+const start = $<HTMLButtonElement>('start')
+type Phase = 'home' | 'loading' | 'active' | 'pause' | 'over'
+let phase: Phase = 'home'
+let panel = ''
+let pauseAt = 0
+let game: Game | undefined
+let high = !input.touch,
+  customQuality = false
+let best = 0,
+  total = 0,
+  tracked = 0
+const storage = 'monsoon.2099.v1'
+try {
+  const pref = JSON.parse(localStorage.getItem(storage) ?? '{}')
+  best = pref.best ?? 0
+  total = pref.total ?? 0
+  customQuality = typeof pref.high === 'boolean'
+  high = pref.high ?? high
+  input.sensitivity = pref.sensitivity ?? 1
+  audio.muted = pref.muted ?? false
+  audio.volume = pref.volume ?? 0.7
+} catch {}
+function save() {
+  const { muted, volume } = audio
+  try {
+    localStorage.setItem(
+      storage,
+      JSON.stringify({
+        best,
+        total,
+        high: customQuality ? high : undefined,
+        muted,
+        volume,
+        sensitivity: input.sensitivity,
+      }),
+    )
+  } catch {}
+  $('best').textContent = String(best).padStart(2, '0')
+  $('total').textContent = String(total).padStart(4, '0')
+  const btn = $('audio')
+  btn.title = audio.muted ? 'Enable sound' : 'Mute sound'
+  btn.setAttribute('aria-label', btn.title)
+  btn.innerHTML = icon(audio.muted ? 'mute' : 'volume')
+}
+save()
+function openPanel(heading: string, content: string, closable = true) {
+  panel = heading
+  body.innerHTML =
+    '<h2>' +
+    heading +
+    '</h2>' +
+    (closable ? '<button class="square" id="close" aria-label="Close">' + icon('close') + '</button>' : '') +
+    content
+  if (!modal.open) modal.showModal()
+  if (closable) $('close').onclick = back
+}
+function back() {
+  if (panel === 'Paused') {
+    resume()
+    return
+  }
+  if (phase === 'pause') pauseMenu()
+  else if (phase === 'over') gameOver()
+  else modal.close()
+}
+modal.addEventListener('cancel', (e) => {
+  e.preventDefault()
+  if (performance.now() - pauseAt > 180) back()
+})
+modal.addEventListener('click', (e) => {
+  if (e.target === modal) back()
+})
+function controls() {
+  audio.start()
+  audio.click()
+  const rows = [
+    ['Move', 'W A S D'],
+    ['Look / fire', 'Mouse'],
+    ['Sprint', 'Shift'],
+    ['Dodge', 'Q'],
+    ['Switch camera', 'V'],
+    ['Reload', 'R'],
+    ['Pulse rifle / Shotgun / Flare', '1 2 3'],
+    ['Flashlight', 'F'],
+    ['Pause', 'Esc P'],
+  ]
+    .map(
+      ([label, keys]) =>
+        '<div class="row">' +
+        label +
+        '<span>' +
+        keys
+          .split(' ')
+          .map((k) => '<kbd>' + k + '</kbd>')
+          .join(' ') +
+        '</span></div>',
+    )
+    .join('')
+  const touch =
+    '<div class="row">Move / sprint<strong>Left stick</strong></div><div class="row">Aim<strong>Drag screen</strong></div><div class="row">Shoot<strong>Hold target</strong></div><div class="row">Reload / switch<strong>R / Arrows</strong></div><div class="row">Dodge<strong>Double chevron</strong></div><div class="row">Switch view<strong>Camera</strong></div>'
+  openPanel(
+    'Controls',
+    (input.touch ? touch : rows) +
+      '<p>Survive each wave. Walk over cyan ammo packs and orange Teh Tarik medkits to collect them.</p>' +
+      (input.touch
+        ? ''
+        : '<p>If the mouse stays unlocked, click to shoot and drag with the right button to turn.</p>'),
+  )
+}
+function settings() {
+  audio.start()
+  audio.click()
+  openPanel(
+    'Settings',
+    `
+    <div class="row">Quality<button class="choice" id="quality">${high ? 'High' : 'Performance'}</button></div>
+    <label class="row">Look sensitivity<input type="range" id="sense" value="${input.sensitivity}" min=".25" step=".05" max="2.2"></label>
+    <label class="row">Volume<input id="volume" type="range" value="${audio.volume}" min="0" step=".01" max="1"></label>
+    <div class="row">Audio<button class="choice" id="sound">${audio.muted ? 'Off' : 'On'}</button></div>
+    <button id="apply" class="primary">Done</button>`,
+  )
+  $('quality').onclick = () => {
+    customQuality = true
+    high = !high
+    game?.resize(high)
+    $('quality').textContent = high ? 'High' : 'Performance'
+    save()
+    audio.click()
+  }
+  $('sound').onclick = () => {
+    audio.muted = !audio.muted
+    audio.sync()
+    audio.click()
+    save()
+    $('sound').textContent = audio.muted ? 'Off' : 'On'
+  }
+  const vol = $<HTMLInputElement>('volume')
+  vol.oninput = () => {
+    audio.volume = +vol.value
+    audio.muted = false
+    $('sound').textContent = 'On'
+    audio.sync()
+    save()
+  }
+  const sense = $<HTMLInputElement>('sense')
+  sense.oninput = () => {
+    input.sensitivity = +sense.value
+    save()
+  }
+  $('apply').onclick = back
+}
+function home() {
+  input.disable()
+  modal.close()
+  phase = 'home'
+  $('title').hidden = false
+  $('hud').hidden = true
+  audio.sync(false)
+}
+function pauseMenu() {
+  openPanel(
+    'Paused',
+    `
+    <button id="resume" class="primary">${icon('play')} Resume</button>
+    <button id="keys">Controls</button><button id="options">Settings</button>
+    <button id="restart">Restart run</button><button id="quit">Main menu</button>`,
+  )
+  $('resume').onclick = resume
+  $('options').onclick = settings
+  $('keys').onclick = controls
+  $('restart').onclick = begin
+  $('quit').onclick = home
+}
+function pause() {
+  if (phase !== 'active') return
+  phase = 'pause'
+  pauseAt = performance.now()
+  input.disable()
+  audio.sync(true)
+  pauseMenu()
+}
+function resume() {
+  modal.close()
+  phase = 'active'
+  input.enable()
+  audio.sync(false)
+  last = performance.now()
+}
+function gameOver() {
+  if (!game) return
+  phase = 'over'
+  input.disable()
+  audio.sync(true)
+  openPanel(
+    'Overrun',
+    `
+    <div class="row">Wave reached<strong>${game.wave}</strong></div>
+    <div class="row">Hantu killed<strong>${game.kills}</strong></div>
+    <div class="row">Best wave<strong>${best}</strong></div>
+    <button id="retry" class="primary">Try again</button>
+    <button id="return">Main menu</button>`,
+    false,
+  )
+  $('retry').onclick = begin
+  $('return').onclick = home
+}
+let ready: Promise<Game> | undefined
+function prepare() {
+  return (ready ??= import('./game')
+    .then((m) => m.Game.create(input, audio, high))
+    .then((created) => {
+      if (!customQuality && created.software) high = false
+      return created
+    }))
+}
+async function begin() {
+  if (phase === 'loading') return
+  phase = 'loading'
+  modal.close()
+  audio.start()
+  audio.sync(false)
+  audio.click()
+  input.enable()
+  start.disabled = true
+  const original = start.innerHTML
+  start.innerHTML = 'Entering Chow Kit…'
+  try {
+    game = await prepare()
+    game.resize(high)
+    tracked = 0
+    game.onDeath = gameOver
+    game.onRecord = () => {
+      if (!game) return
+      best = Math.max(best, game.wave)
+      total += game.kills - tracked
+      tracked = game.kills
+      save()
+    }
+    game.reset()
+    $('title').hidden = true
+    $('hud').hidden = false
+    phase = 'active'
+    last = performance.now()
+    nextStorm = last + 3300
+    game.frame(0, 0)
+    if (!input.enabled || document.hidden) pause()
+  } catch (err) {
+    console.error(err)
+    ready = undefined
+    home()
+    openPanel(
+      'Signal lost',
+      '<p>Chow Kit could not load. Check your connection and WebGL 2 support, then try again.</p><button class="primary" id="try">Retry</button>',
+    )
+    $('try').onclick = begin
+  } finally {
+    start.innerHTML = original
+    start.disabled = false
+  }
+}
+start.onclick = begin
+$('controls').onclick = controls
+$('settings').onclick = settings
+$('audio').onclick = () => {
+  audio.start()
+  audio.muted = !audio.muted
+  audio.sync()
+  audio.click()
+  save()
+}
+$('screen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    $('screen').hidden = true
+  }
+}
+if (!document.fullscreenEnabled) $('screen').hidden = true
+document.addEventListener('fullscreenchange', () => {
+  $('screen').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand')
+})
+window.addEventListener('resize', () => game?.resize(high))
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.code === 'KeyP' && phase === 'pause' && panel === 'Paused' && !e.repeat) {
+      e.stopImmediatePropagation()
+      resume()
+    } else if (
+      e.code === 'Enter' &&
+      phase === 'home' &&
+      !modal.open &&
+      document.activeElement === document.body
+    )
+      begin()
+  },
+  true,
+)
+let last = performance.now(),
+  nextStorm = last + 5900,
+  bolt = -10000,
+  paint = 0
+function animate(now: number) {
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
+  last = now
+  if (phase === 'home' || phase === 'active') {
+    if (now > nextStorm) {
+      bolt = now
+      nextStorm = now + 5300 + Math.random() * 11500
+      audio.thunder()
+    }
+    const t = now - bolt
+    const light = t < 112 ? 0.55 : t < 178 ? 0 : t < 297 ? 0.82 : Math.max(0, 1 - (t - 297) / 461) * 0.27
+    if (phase === 'active') game?.frame(dt, light)
+    else if (now > paint + 32) {
+      weather(now, light)
+      paint = now
+      audio.update(17, 100)
+    }
+  }
+  requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate)
+// Keep first paint independent of WebGL startup and shader compilation.
+window.setTimeout(() => {
+  prepare().catch(() => {
+    ready = undefined
+  })
+}, 750)

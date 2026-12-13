@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#06090d" />
+    <meta
+      name="description"
+      content="Survive the hantu hordes on a flooded street in Kuala Lumpur. An original 3D monsoon survival FPS."
+    />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="preload" href="/chow-kit.webp" as="image" />
+    <title>MONSOON 2099: CHOW KIT</title>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Chow Kit survival arena"></canvas>
+    <main id="title">
+      <div id="cover"></div>
+      <canvas id="weather"></canvas>
+      <div class="location"><i data-icon="pin"></i>KUALA LUMPUR, MY <em></em> <span>03:00 AM</span></div>
+      <div class="toolbar">
+        <button id="audio" class="square" aria-label="Mute sound" title="Mute sound">
+          <i data-icon="volume"></i>
+        </button>
+        <button id="settings" class="square" aria-label="Settings" title="Settings">
+          <i data-icon="settings"></i>
+        </button>
+        <button id="screen" class="square" aria-label="Toggle fullscreen" title="Toggle fullscreen">
+          <i data-icon="expand"></i>
+        </button>
+      </div>
+      <section id="home">
+        <h1 aria-label="Monsoon 2099: Chow Kit">
+          <svg class="logo" viewBox="0 0 600 307" role="img" aria-hidden="true">
+            <text x="0" y="146" textLength="596" lengthAdjust="spacingAndGlyphs" font-size="166">
+              MONSOON
+            </text>
+            <text
+              x="-1"
+              y="296"
+              textLength="311"
+              lengthAdjust="spacingAndGlyphs"
+              font-size="157"
+              fill="var(--pink)"
+            >
+              2099
+            </text>
+            <path d="M329 162H595V172H329zm0 124H595V296H329z" />
+            <text
+              x="328"
+              y="268"
+              textLength="266"
+              lengthAdjust="spacingAndGlyphs"
+              font-size="94"
+              letter-spacing="1"
+            >
+              CHOW KIT
+            </text>
+          </svg>
+        </h1>
+        <nav>
+          <button id="start" class="primary"><i data-icon="play"></i>Start survival<b></b></button>
+          <button id="controls"><i data-icon="keyboard"></i>Controls</button>
+        </nav>
+      </section>
+      <div class="record">
+        <i data-icon="trophy"></i>Best wave <strong id="best">00</strong>
+        <em></em>
+        <i data-icon="skull"></i>Total kills <strong id="total">0000</strong>
+      </div>
+      <div class="version">V1.0.0 <b></b></div>
+    </main>
+    <section id="hud" hidden>
+      <div id="damage"></div>
+      <div id="waveBox">
+        <small>Wave</small><strong id="wave">01</strong
+        ><span><i data-icon="skull"></i><span id="kills">0</span></span>
+      </div>
+      <div id="radarBox"><canvas id="radar" width="268" height="268"></canvas></div>
+      <button class="square" id="pause" aria-label="Pause game" title="Pause (Esc)">
+        <i data-icon="pause"></i>
+      </button>
+      <div id="health">
+        <div><i data-icon="plus"></i><strong id="hp">100</strong><small>HP</small></div>
+        <div id="bar"><div id="fill"></div></div>
+        <div id="sprint"></div>
+        <div id="dash"><i data-icon="dash"></i>Dodge <kbd>Q</kbd></div>
+      </div>
+      <div id="weapon">
+        <i id="lightStatus" data-icon="sun" hidden></i><small id="weaponName"></small>
+        <div><strong id="mag"></strong><span> / </span><span id="reserve"></span></div>
+        <div id="slots"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></div>
+      </div>
+      <div id="aim"><span></span></div>
+      <div id="weaponAction"></div>
+      <div id="message" aria-live="polite"></div>
+      <div id="pickup"></div>
+      <div id="hint"></div>
+      <div id="touch">
+        <div id="stick"><div></div></div>
+        <button id="fire" class="square" aria-label="Shoot"><i data-icon="cross"></i></button>
+        <button id="load" class="square" aria-label="Reload">R</button>
+        <button id="next" class="square" aria-label="Switch weapon"><i data-icon="next"></i></button>
+        <button id="dodge" class="square" aria-label="Dodge"><i data-icon="dash"></i></button>
+        <button id="view" class="square" aria-label="Change camera"><i data-icon="view"></i></button>
+        <button id="beam" class="square" aria-label="Flashlight"><i data-icon="sun"></i></button>
+      </div>
+    </section>
+    <dialog id="overlay"><div id="contents"></div></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
