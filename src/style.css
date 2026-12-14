@@ -486,6 +486,16 @@ p {
 }
 #touch #dodge {
   transition: none;
+  flex-direction: column;
+  gap: 0;
+}
+#touchCost {
+  font: 700 12px/1 var(--text);
+  letter-spacing: .03em;
+  color: var(--gold);
+}
+#dodge.hot #touchCost {
+  color: inherit;
 }
 #touch #dodge.hot {
   color: #15212d;
@@ -531,10 +541,32 @@ p {
   height: 100%;
   transform-origin: left center;
 }
-#sprint {
-  height: 3px;
-  background: var(--ice);
+#stamina {
+  position: relative;
+  height: 5px;
   margin-top: 6px;
+  background: #071521db;
+}
+#stamina::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--dash-cost);
+  width: 2px;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+#sprint {
+  background: var(--ice);
+}
+#stamina.low #sprint {
+  background: var(--pink);
+}
+#dashCost {
+  color: var(--gold);
+  font: 500 12px var(--mono);
+  letter-spacing: 0;
 }
 #weapon strong {
   font-size: clamp(40px, 6vh, 72px);
@@ -574,7 +606,7 @@ p {
   height: 4px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 0 4px black;
+  box-shadow: 0 0 0 1px #061020, 0 0 4px black;
 }
 #aim span {
   position: absolute;
@@ -585,11 +617,11 @@ p {
     linear-gradient(white, white) 50% 0/2px 8px,
     linear-gradient(white, white) 50% 100%/2px 8px;
   background-repeat: no-repeat;
-  filter: drop-shadow(0 0 2px #000);
+  filter: drop-shadow(0 1px 1px #020815) drop-shadow(0 -1px 1px #020815);
 }
 #aim.hit span {
   transform: rotate(45deg) scale(1.32);
-  filter: drop-shadow(0 0 3px var(--pink));
+  filter: drop-shadow(0 0 1px #020815) drop-shadow(0 0 3px var(--pink));
 }
 #message {
   top: 24%;
@@ -653,6 +685,35 @@ p {
     inset: 30%;
     background: #fff6;
     border-radius: 50%;
+    pointer-events: none;
+  }
+  #stick::before {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--sprint-threshold)) / 2);
+    border: 1px dashed var(--ice);
+    border-radius: 50%;
+  }
+  #stick::after {
+    content: 'SPRINT';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translate(-50%, -50%);
+    padding: 1px 4px;
+    font: 700 11px var(--text);
+    letter-spacing: .06em;
+    color: var(--ice);
+    background: #071521eb;
+  }
+  #stick.extended::before {
+    border-style: solid;
+    box-shadow: 0 0 10px #4df5ff80;
+  }
+  #stick.extended::after {
+    color: var(--ink);
+    text-shadow: none;
+    background: var(--ice);
   }
   #fire {
     bottom: 25%;

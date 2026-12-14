@@ -16,6 +16,7 @@ export type Pose = {
   switching: number
   slot: number
   firstPerson: boolean
+  reveal: boolean
 }
 
 const down = vec(0, -1, 0)
@@ -27,9 +28,11 @@ export class Survivor {
   private axis = vec()
   private elbow = vec()
   private gait = 0
+  private fade = { value: 0 }
   constructor(private gfx: Graphics) {
-    const mat = gfx.material({})
+    const mat = gfx.material({ coatFade: this.fade })
     mat.defines.SURVIVOR = 1
+    mat.defines.PLAYER = 1
     mat.side = T.DoubleSide
     const joint = (name: string, parent: T.Object3D, x = 0, y = 0, z = 0) => {
       const part = new T.Mesh(gfx.assets['survivor.' + name], mat)
@@ -68,6 +71,8 @@ export class Survivor {
   pose(dt: number, state: Pose, item: T.Group, recoil: number) {
     const { eye, yaw, pitch, moving, sprint, bob, dodge, injury, reload, switching, slot } = state
     const b = this.joints, t = this.gfx.effects.clock.value
+    if (state.firstPerson || !t) this.fade.value = 0
+    else this.fade.value = state.reveal ? .8 : this.fade.value * Math.exp(-18 * dt)
     this.root.visible = this.shade.visible = !state.firstPerson
     if (state.firstPerson) return
     this.gait = dt === 0 && t === 0 ? 0 : T.MathUtils.damp(this.gait, +moving, 14, dt)

@@ -1,8 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Rescue, rescueRadius, holdSeconds, canCounter, nextThreat, recovery, counterWindow } from '../src/storm.ts'
+import { Rescue, rescueRadius, holdSeconds, canCounter, coatBlocks, nextThreat, recovery, counterWindow } from '../src/storm.ts'
 
 const spawn = { x: -.84, z: 18.5 }
+test('the coat obscures hantu beyond the player, including oblique partial overlaps', () => {
+  const camera = { x: 0, z: 21.5 }
+  assert.ok(coatBlocks(camera, spawn, { x: -1.1, z: 17.5 }))
+  assert.ok(coatBlocks(camera, spawn, { x: -.5, z: 17.5 }))
+  assert.equal(coatBlocks(camera, spawn, { x: 1, z: 17.5 }), false)
+  assert.equal(coatBlocks(camera, spawn, { x: -.5, z: 20 }), false)
+  assert.equal(coatBlocks(camera, spawn, camera), false)
+})
+
 function start() {
   const rescue = new Rescue()
   rescue.begin(1, spawn, 0)

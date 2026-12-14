@@ -166,7 +166,7 @@ export class Graphics {
     this.rain.geometry.setDrawRange(0, this.high ? 12400 : 5300)
     this.frame = 0
   }
-  render(armed = true) {
+  render(armed = true, aim?: T.Vector2) {
     const { renderer: r, camera: c, mirrorCam: m, scene: s } = this
     c.getWorldDirection(this.effects.aimDir.value)
     this.sky.position.copy(c.position)
@@ -199,6 +199,6 @@ export class Graphics {
       r.clearDepth()
       r.render(this.hands, c)
     }
-    this.post.finish()
+    this.post.finish(aim, this.effects.storm.value)
   }
 }

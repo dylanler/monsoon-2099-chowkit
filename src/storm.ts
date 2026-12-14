@@ -3,6 +3,7 @@ export const windup = [.52, .43, .65]
 export const rescueRadius = 2.25
 export const holdSeconds = 1.65
 export const dashCost = .28
+export const sprintThreshold = .89
 export const dashBuffer = .15
 export const counterWindow = .32
 
@@ -23,6 +24,18 @@ export function nextThreat<T extends { attack: number; dead: number }>(list: T[]
 const sites = [-35, -25, -16, -5, 1, 6.5, 12, 19, 26, 36]
 const names = ['Aina', 'Ravi', 'Mei', 'Irfan', 'Devi', 'Wei']
 type Point = { x: number; z: number }
+
+// Project the coat onto the camera-to-hantu sightline in the street plane.
+// Include shoulder width and part of the enemy torso for partial overlaps.
+export function coatBlocks(camera: Point, player: Point, enemy: Point) {
+  const dx = enemy.x - camera.x, dz = enemy.z - camera.z
+  const px = player.x - camera.x, pz = player.z - camera.z
+  const along = px * dx + pz * dz
+  const lengthSq = dx * dx + dz * dz
+  if (along <= 0 || along >= lengthSq) return false
+  const cross = px * dz - pz * dx
+  return cross * cross < .74 ** 2 * lengthSq
+}
 
 export class Rescue {
   site = { x: 0, z: 0 }

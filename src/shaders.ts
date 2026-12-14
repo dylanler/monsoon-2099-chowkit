@@ -93,11 +93,20 @@ varying float threat;
 uniform float injury;
 varying float lit;
 uniform float skyline;
+#ifdef PLAYER
+uniform float coatFade;
+#endif
 vec3 pool(vec3 p,vec3 rgb,float r,vec3 n) {
     vec3 v=p-wp;
     return rgb*(.14+.86*max(0.,dot(n,normalize(v))))/(1.+dot(v,v)*r);
 }
 void main(){
+    #ifdef PLAYER
+    // The same screen-space mask across all joints keeps gaps open even
+    // where several layers of the coat and backpack overlap.
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+    if(grain<coatFade) discard;
+    #endif
     vec3 ray=wp-cameraPosition;
     float d=length(ray); ray/=d;
     if(skyline>.5){

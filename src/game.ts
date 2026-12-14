@@ -9,7 +9,10 @@ import { StreetMap } from './navigation'
 import type { Input } from './input'
 import type { AudioEngine } from './audio'
 import { $ } from './menu'
-import { Rescue, recovery, windup, nextThreat, canCounter, dashCost, dashBuffer, rescueRadius } from './storm'
+import {
+  Rescue, recovery, windup, nextThreat, canCounter, coatBlocks,
+  dashCost, dashBuffer, rescueRadius, sprintThreshold,
+} from './storm'
 import { StormEffects } from './storm-effects'
 
 const guns = [
@@ -95,6 +98,9 @@ export class Game {
     this.fx = new Effects(g)
     this.storm = new StormEffects(g)
     this.horde = new Horde(g)
+    const cost = Math.round(dashCost * 100) + '%'
+    $('stamina').style.setProperty('--dash-cost', cost)
+    $('dashCost').textContent = $('touchCost').textContent = cost
   }
   get software() {
     return this.g.software
@@ -269,7 +275,7 @@ export class Game {
     this.direction(motion)
     const moving = motion.lengthSq() > .02
     this.sprint = moving && !this.evade && this.stamina > .01 &&
-      (a.keys.has('ShiftLeft') || a.keys.has('ShiftRight') || a.stick.length() > .89)
+      (a.keys.has('ShiftLeft') || a.keys.has('ShiftRight') || a.stick.length() > sprintThreshold)
     const run = this.evade > 0 ? Math.min(dt, this.evade) : 0
     this.evade = tick(this.evade, dt)
     this.dashWait = tick(this.dashWait, dt)
@@ -586,6 +592,7 @@ export class Game {
     $('hp').textContent = String(this.hp)
     $('fill').style.transform = 'scaleX(' + this.hp / 100 + ')'
     $('sprint').style.transform = 'scaleX(' + this.stamina + ')'
+    $('stamina').classList.toggle('low', this.stamina < dashCost)
     $('lightStatus').hidden = !this.flash
     $('wave').textContent = pad(this.wave)
     $('kills').textContent = String(this.kills)
@@ -614,7 +621,7 @@ export class Game {
     if (this.timer > 6 || this.priority) return ''
     if (this.timer > 3) return 'Dodge on gold  •  Call lightning'
     if (this.input.free) return 'Click to shoot  •  Right-drag to turn  •  Q dodge'
-    if (this.input.touch) return 'Drag to aim  •  Hold crosshair to fire'
+    if (this.input.touch) return 'Hold & drag fire to aim  •  Push past ring to sprint'
     return 'WASD move  •  Q dodge  •  V camera  •  R reload'
   }
   frame(dt: number, lightning: number) {
@@ -661,14 +668,16 @@ export class Game {
     env.lamp.value = +this.flash
     this.street.update()
     this.horde.update()
+    const reveal = !this.view.firstPerson && this.horde.list.some(e =>
+      !e.dead && canCounter(e.attack) && coatBlocks(this.g.camera.position, this.position, e.torso))
     this.fx.update(dt, {
       slot: this.slot, eye: this.position, yaw: a.yaw, pitch: a.pitch, bob: this.bob,
-      moving, sprint: this.sprint, dodge, injury: this.hurt, firstPerson: this.view.firstPerson,
+      moving, sprint: this.sprint, dodge, injury: this.hurt, firstPerson: this.view.firstPerson, reveal,
       reload: Math.sin((Math.PI * this.reloading) / guns[this.slot].reload),
       switching: this.switching,
     })
     this.hud()
-    this.g.render(this.view.firstPerson)
+    this.g.render(this.view.firstPerson, a.aim)
     if (!this.hp) {
       this.done = true
       this.onDeath()

@@ -32,7 +32,7 @@ Each wave opens a rescue window of up to 18 seconds. Reach the gold SOS ring and
 | Flashlight | F |
 | Pause | Escape or P |
 
-If the browser denies pointer lock, click at the target and drag with the right mouse button to look around. The left and right arrow keys also turn the camera. On touchscreens, drag the left stick to move, drag the scene to aim, and use the right-hand action buttons.
+If the browser denies pointer lock, click at the target and drag with the right mouse button to look around. The left and right arrow keys also turn the camera. On touchscreens, drag the left stick to move and push past the dashed ring to sprint. Drag the scene to aim or hold and drag fire to aim while shooting. The gold tick on the stamina bar marks the 28% cost of a dodge.
 
 High quality uses a live reflection each frame and extra wet-surface highlights. Performance mode reduces the rendering resolution, distant detail, rain density, and mirror refresh rate. It is selected automatically for touch devices and recognized software renderers unless a saved preference overrides it.
 

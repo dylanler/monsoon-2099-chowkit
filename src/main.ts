@@ -2,6 +2,7 @@ import './style.css'
 import { setup, $, icon } from './menu'
 import { AudioEngine } from './audio'
 import { Input } from './input'
+import { dashCost } from './storm'
 import type { Game } from './game'
 
 const weather = setup()
@@ -111,11 +112,13 @@ function controls() {
     )
     .join('')
   const touch =
-    '<div class="row">Move / sprint<strong>Left stick</strong></div><div class="row">Aim<strong>Drag screen</strong></div><div class="row">Shoot<strong>Hold target</strong></div><div class="row">Reload / switch<strong>R / Arrows</strong></div><div class="row">Dodge<strong>Double chevron</strong></div><div class="row">Switch view<strong>Camera</strong></div>'
+    '<div class="row">Move<strong>Left stick</strong></div><div class="row">Sprint<strong>Push past ring</strong></div>' +
+    '<div class="row">Aim<strong>Drag screen</strong></div><div class="row">Shoot & aim<strong>Hold & drag fire</strong></div>' +
+    '<div class="row">Reload / switch<strong>R / Arrows</strong></div><div class="row">Dodge<strong>Double chevron</strong></div><div class="row">Switch view<strong>Camera</strong></div>'
   openPanel(
     'Controls',
     (input.touch ? touch : rows) +
-      '<p>Dodge when the warning arc turns gold to call down Kilat, striking nearby hantu and refunding stamina.</p>' +
+      `<p>Dodge costs ${Math.round(dashCost * 100)}% stamina, marked by the gold tick. Dodge when the warning arc turns gold to call down Kilat, striking nearby hantu and refunding the cost.</p>` +
       '<p>Hold the gold SOS ring before time runs out. Each rescue calls lightning and banks one auto-revive. Carry one at a time.</p>' +
       '<p>Walk over cyan ammo packs and orange Teh Tarik medkits to collect them.</p>' +
       (input.touch
