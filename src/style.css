@@ -958,6 +958,17 @@ p {
     bottom: 14%;
   }
 }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  #hint:not(:empty) {
+    display: block;
+    bottom: 6%;
+    font-size: 10px;
+    width: min(34vw, 235px);
+    padding: 5px;
+    background: #030611e8;
+    border-bottom: 2px solid #ffd36c;
+  }
+}
 @media (pointer: coarse) and (orientation: portrait) {
   #stick {
     width: min(26vw, 110px);

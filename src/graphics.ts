@@ -35,7 +35,7 @@ export class Graphics {
   rain: T.LineSegments
   high = true
   software = false
-  private resolution = new T.Vector2()
+  readonly resolution = new T.Vector2()
   private frame = 0
   material(extra: Record<string, T.IUniform>) {
     return new T.ShaderMaterial({

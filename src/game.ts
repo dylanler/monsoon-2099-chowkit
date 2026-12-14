@@ -617,11 +617,13 @@ export class Game {
   }
   private hint() {
     if (this.nextWave) return 'Next wave in ' + Math.ceil(this.nextWave)
+    if (this.input.touch && this.timer < 6) {
+      return this.timer < 3 ? 'Hold & drag Fire to aim' : 'Dodge on gold for lightning'
+    }
     if (this.rescue.inside && this.rescue.left) return 'Stay in gold for a lifeline'
     if (this.timer > 6 || this.priority) return ''
     if (this.timer > 3) return 'Dodge on gold  •  Call lightning'
     if (this.input.free) return 'Click to shoot  •  Right-drag to turn  •  Q dodge'
-    if (this.input.touch) return 'Hold & drag fire to aim  •  Push past ring to sprint'
     return 'WASD move  •  Q dodge  •  V camera  •  R reload'
   }
   frame(dt: number, lightning: number) {

@@ -84,6 +84,17 @@ export class Effects {
     }))
     this.rays = flash(spokes)
     this.muzzle = flash(softDisc)
+    for (const sprite of [this.rays, this.muzzle]) {
+      sprite.material.onBeforeCompile = shader => {
+        shader.uniforms.screenSize = { value: gfx.resolution }
+        shader.fragmentShader = 'uniform vec2 screenSize;\n' + shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `float radius = length(gl_FragCoord.xy - screenSize * .5) / screenSize.y;
+           outgoingLight *= smoothstep(.085, .19, radius);
+           #include <opaque_fragment>`
+        )
+      }
+    }
     this.muzzle.renderOrder = this.rays.renderOrder = 20
     this.item.add(...this.guns, ...this.sleeves, this.muzzle, this.rays)
     this.bolts = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 5),
