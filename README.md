@@ -1,11 +1,12 @@
 # MONSOON 2099: CHOW KIT
 
-An endless first-person survival game on a fictional stretch of Jalan Tuanku Abdul Rahman in Kuala Lumpur. The street, vehicles, hantu, and first-person props are original procedural meshes. Audio is synthesized locally with Web Audio.
+An endless survival game on a fictional stretch of Jalan Tuanku Abdul Rahman in Kuala Lumpur. The street, vehicles, hantu, and first-person props are original procedural meshes. Web Audio mixes synthesized effects with optional local score and radio clips.
 
 ## Run
 
 Use Node 22.12 or newer and a WebGL 2 browser. A GPU with hardware acceleration is recommended. Run `npm ci` and `npm run dev` to play locally.
 
+- `npm test` checks the counter window, rescue timing, lifelines, and audio queue.
 - `npm run verify` checks the asset set, validates every GLB, loads it with Three.js, checks the bounds and hantu joints, and enforces the 10 MB model budget.
 - `npm run build` type-checks the source and produces a static Vite site in `dist/`.
 - `npm run preview` serves the production output locally.
@@ -16,9 +17,15 @@ The Vercel configuration builds from the repository root. All generated assets a
 
 Survive each wave. Walk over cyan ammo packs and orange Teh Tarik medkits to replenish supplies. Chaining kills within 3.25 seconds builds a streak. Clear a wave for health, ammunition, and a short break. Personal records and settings stay in the current browser.
 
+When a hantu winds up, the red arc points toward it. Dodge as the arc turns gold to call down Kilat. The strike chains through nearby hantu and refunds the stamina spent on that dodge.
+
+Each wave opens a rescue window of up to 18 seconds. Reach the gold SOS ring and stay inside for 1.65 seconds while defending yourself. The winch lifts the survivor, lightning hits the street, and you bank one automatic revive at 35 HP. Lifelines carry between waves and cap at one.
+
 | Action | Input |
 |---|---|
 | Move and sprint | W A S D and Shift |
+| Dodge in movement direction or backstep | Q |
+| Toggle shoulder / first-person view | V |
 | Aim and fire | Mouse and left click, or hold Space |
 | Switch weapon | 1 for pulse rifle, 2 for shotgun, 3 for incendiary flare, or scroll |
 | Reload | R |

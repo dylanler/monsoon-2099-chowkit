@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Graphics } from './graphics'
 import { vec } from './assets'
 import { Contacts, softDisc } from './contact'
+import { recovery, windup, canCounter } from './storm'
 
 export type Enemy = {
   pos: T.Vector3
@@ -71,8 +72,8 @@ export class Horde {
     for (const s of [-1, 1]) {
       const side = s === 1 ? 'R' : 'L'
       const upper = joint('upper' + side, chest, s * 0.233, 0.45, 0)
-      joint('plate' + side, upper, 0, 0, 0)
-      joint('fin' + side, upper, 0, 0, 0)
+      joint('plate' + side, upper, 0, 0, 0).scale.set(1.23, 1.18, 1.18)
+      joint('fin' + side, upper, 0, 0, 0).scale.set(1.3, 1.45, 1.18)
       joint('coat' + side, this.base, 0, 0, 0)
       joint('arm' + side, upper, 0, -0.32, 0)
       const leg = joint('thigh' + side, this.base, s * 0.104, 0, 0)
@@ -104,9 +105,10 @@ export class Horde {
       const stride = Math.sin(t),
         sway = Math.cos(t * 0.5),
         run = kind === 1
-      // Wind up for 300 ms before contact, then follow through and recover.
-      const wind = Math.max(0, Math.sin(Math.min(1, (1.05 - e.attack) / .3) * Math.PI))
-      const lunge = Math.max(0, 1 - Math.abs(e.attack - .75) * 4.7)
+      const remaining = Math.max(0, e.attack - recovery)
+      const wind = Math.sin(Math.PI * (remaining / windup[kind]))
+      const lunge = Math.max(0, 1 - Math.abs(e.attack - recovery) * 4.7)
+      const charged = !dead && canCounter(e.attack)
       const dodge = run ? Math.sin(t * .68) : 0
       const flop = Math.min(dead * 2.18, 1)
       root.position.copy(e.pos)
@@ -151,15 +153,17 @@ export class Horde {
           if (kind === 2) col.setRGB(.62, .84, 1.35)
         }
         col.r += hit * 2.8
+        // Encode the attack stage outside the palette range for the rim shader.
+        if (!dead && remaining > 0) col.b += charged ? 6 : 3
         m.setColorAt(m.count++, col)
       }
       for (let j = 0; j < 2; j++) {
         tmp.position.set((j - 0.5) * 0.104, 0.137, 0.15)
         tmp.rotation.set(0, 0, (j - 0.5) * 0.19)
-        tmp.scale.set(0.172, 0.12, 1)
+        tmp.scale.set(charged ? .48 : .172, charged ? .21 : .12, 1)
         tmp.updateMatrix()
         this.eyes.setMatrixAt(2 * i + j, tmp.matrix.premultiply(bones.skull.matrixWorld))
-        this.eyes.setColorAt(2 * i + j, col.setRGB(3.7 + 6 * wind, kind === 2 ? 0.75 : 0.094, 0.017))
+        this.eyes.setColorAt(2 * i + j, charged ? col.setRGB(8, 3, .46) : col.setRGB(3.7 + 6 * wind, kind === 2 ? .75 : .094, .017))
       }
       this.shade.place(i, e.pos, scale, bones.shinL, bones.shinR)
     })

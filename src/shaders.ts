@@ -55,6 +55,7 @@ ${shadowVert}
 attribute vec3 tint;
 varying vec3 localPos;
 varying float wound;
+varying float threat;
 attribute float emit;
 varying vec3 wp,wn,paint;
 varying float lit;
@@ -69,11 +70,14 @@ void main(){
     wn=normalize(basis*(normal/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]))));
     projectShadow(wp,wn);
     wound=0.;
+    threat=0.;
     paint=tint;
     #ifdef USE_INSTANCING_COLOR
       paint*=instanceColor;
       #ifdef HANTU
         wound=max(instanceColor.r-1.25,0.)*.4;
+        threat=floor(instanceColor.b/3.);
+        paint.b=tint.b*(instanceColor.b-3.*threat);
       #endif
     #endif
     lit=emit;
@@ -85,6 +89,7 @@ export const cityFrag =
 ${shadowFrag}
 varying vec3 wn,paint,localPos;
 varying float wound;
+varying float threat;
 uniform float injury;
 varying float lit;
 uniform float skyline;
@@ -152,6 +157,10 @@ void main(){
         col=paint*(hue*.72+vec3(.24,.25,.36))*grit;
         col+=rim*edgeTint*.83+sheen*vec3(.57,.85,1.);
         col+=wound*vec3(1.4,.46,.23);
+        if(threat>.5){
+          vec3 warning=threat>1.5 ? vec3(1.6,.73,.15) : vec3(.92,.04,.11);
+          col+=warning*(.14+rim*1.2+.26*pow(max(0.,sin(wp.y*21.-clock*24.)),4.));
+        }
       #else
         col=paint*(hue*.53+vec3(.78,.66,.54))*grit;
         col+=rim*edgeTint*.78+sheen*vec3(.75,.86,1.);

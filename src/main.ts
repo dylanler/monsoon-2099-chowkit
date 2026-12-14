@@ -6,7 +6,10 @@ import type { Game } from './game'
 
 const weather = setup()
 const audio = new AudioEngine()
-const input = new Input((code) => game?.action(code), pause)
+const input = new Input((code) => {
+  if (phase === 'active') game?.action(code)
+}, pause)
+document.addEventListener('visibilitychange', () => audio.sync())
 const modal = $<HTMLDialogElement>('overlay')
 const body = $('contents')
 const start = $<HTMLButtonElement>('start')
@@ -112,7 +115,9 @@ function controls() {
   openPanel(
     'Controls',
     (input.touch ? touch : rows) +
-      '<p>Survive each wave. Walk over cyan ammo packs and orange Teh Tarik medkits to collect them.</p>' +
+      '<p>Dodge when the warning arc turns gold to call down Kilat, striking nearby hantu and refunding stamina.</p>' +
+      '<p>Hold the gold SOS ring before time runs out. Each rescue calls lightning and banks one auto-revive. Carry one at a time.</p>' +
+      '<p>Walk over cyan ammo packs and orange Teh Tarik medkits to collect them.</p>' +
       (input.touch
         ? ''
         : '<p>If the mouse stays unlocked, click to shoot and drag with the right button to turn.</p>'),
@@ -161,6 +166,7 @@ function settings() {
   $('apply').onclick = back
 }
 function home() {
+  audio.end()
   input.disable()
   modal.close()
   phase = 'home'
@@ -186,6 +192,7 @@ function pause() {
   if (phase !== 'active') return
   phase = 'pause'
   pauseAt = performance.now()
+  game?.cancelInputs()
   input.disable()
   audio.sync(true)
   pauseMenu()
@@ -201,12 +208,14 @@ function gameOver() {
   if (!game) return
   phase = 'over'
   input.disable()
+  audio.end()
   audio.sync(true)
   openPanel(
     'Overrun',
     `
     <div class="row">Wave reached<strong>${game.wave}</strong></div>
     <div class="row">Hantu killed<strong>${game.kills}</strong></div>
+    <div class="row">People rescued<strong>${game.rescue.saved}</strong></div>
     <div class="row">Best wave<strong>${best}</strong></div>
     <button id="retry" class="primary">Try again</button>
     <button id="return">Main menu</button>`,
@@ -228,6 +237,7 @@ async function begin() {
   if (phase === 'loading') return
   phase = 'loading'
   modal.close()
+  audio.end()
   audio.start()
   audio.sync(false)
   audio.click()
@@ -252,8 +262,10 @@ async function begin() {
     $('hud').hidden = false
     phase = 'active'
     last = performance.now()
-    nextStorm = last + 3300
+    nextStorm = weatherTime + 3300
+    bolt = -10000
     game.frame(0, 0)
+    audio.begin()
     if (!input.enabled || document.hidden) pause()
   } catch (err) {
     console.error(err)
@@ -309,19 +321,21 @@ window.addEventListener(
   true,
 )
 let last = performance.now(),
-  nextStorm = last + 5900,
+  weatherTime = 0,
+  nextStorm = 5900,
   bolt = -10000,
   paint = 0
 function animate(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
   last = now
-  if (phase === 'home' || phase === 'active') {
-    if (now > nextStorm) {
-      bolt = now
-      nextStorm = now + 5300 + Math.random() * 11500
+  if (!document.hidden && (phase === 'home' || phase === 'active')) {
+    weatherTime += dt * 1000
+    if (weatherTime > nextStorm) {
+      bolt = weatherTime
+      nextStorm = weatherTime + 5300 + Math.random() * 11500
       audio.thunder()
     }
-    const t = now - bolt
+    const t = weatherTime - bolt
     const light = t < 112 ? 0.55 : t < 178 ? 0 : t < 297 ? 0.82 : Math.max(0, 1 - (t - 297) / 461) * 0.27
     if (phase === 'active') game?.frame(dt, light)
     else if (now > paint + 32) {

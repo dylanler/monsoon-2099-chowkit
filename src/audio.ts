@@ -1,4 +1,109 @@
-// All sounds start as oscillators or locally generated noise. No audio files.
+const tracks = { score: '/score.mp3', intro: '/intro.mp3', payoff: '/payoff.mp3' }
+type Clip = keyof typeof tracks
+
+// Decoded clips share the gesture-unlocked context and master gain with the
+// scene. Scheduling voice lines serially keeps a fast rescue from talking
+// over the intro. Ignore stale fetch completions after restarting.
+export class RoundAudio {
+  private clips = new Map<Clip, Promise<AudioBuffer | undefined>>()
+  private music: GainNode
+  private radio: GainNode
+  private fallback: GainNode
+  private score?: AudioBufferSourceNode
+  private voice?: AudioBufferSourceNode
+  private queue: Clip[] = []
+  private generation = 0
+  private payoffPlayed = false
+  private active = false
+  private ctx: AudioContext
+  constructor(ctx: AudioContext, out: GainNode) {
+    this.ctx = ctx
+    this.music = ctx.createGain()
+    this.radio = ctx.createGain()
+    this.fallback = ctx.createGain()
+    this.music.gain.value = .19
+    this.radio.gain.value = .86
+    this.fallback.gain.value = 0
+    for (const gain of [this.music, this.radio, this.fallback]) gain.connect(out)
+    for (const f of [46, 68.4, 69.1, 91.7]) {
+      const tone = ctx.createOscillator()
+      tone.frequency.value = f
+      tone.connect(this.fallback)
+      tone.start()
+    }
+  }
+  private load(clip: Clip) {
+    let pending = this.clips.get(clip)
+    if (!pending) {
+      pending = fetch(tracks[clip]).then(async response => {
+        if (response.ok) return this.ctx.decodeAudioData(await response.arrayBuffer())
+      }).catch(() => undefined)
+      this.clips.set(clip, pending)
+    }
+    return pending
+  }
+  start(audible: boolean) {
+    this.stop()
+    this.active = true
+    const generation = this.generation
+    this.load('score').then(buffer => {
+      if (generation !== this.generation) return
+      if (!buffer) {
+        this.fallback.gain.setTargetAtTime(.029, this.ctx.currentTime, .08)
+        return
+      }
+      const src = this.score = this.ctx.createBufferSource()
+      src.buffer = buffer
+      src.loop = true
+      src.connect(this.music)
+      src.start()
+    })
+    if (audible) this.say('intro')
+    this.load('payoff')
+  }
+  payoff(audible: boolean) {
+    if (!this.active || this.payoffPlayed || !audible) return
+    this.payoffPlayed = true
+    this.say('payoff')
+  }
+  private say(clip: Clip) {
+    this.queue.push(clip)
+    if (this.queue.length === 1) this.next()
+  }
+  private async next() {
+    const generation = this.generation
+    const buffer = await this.load(this.queue[0])
+    if (generation !== this.generation) return
+    const advance = () => {
+      if (generation !== this.generation) return
+      this.voice = undefined
+      this.queue.shift()
+      if (this.queue.length) this.next()
+      else this.music.gain.setTargetAtTime(.19, this.ctx.currentTime, .18)
+    }
+    if (!buffer) return advance()
+    this.music.gain.setTargetAtTime(.085, this.ctx.currentTime, .03)
+    const src = this.voice = this.ctx.createBufferSource()
+    src.buffer = buffer
+    src.connect(this.radio)
+    src.onended = advance
+    src.start()
+  }
+  stop() {
+    this.generation++
+    this.active = this.payoffPlayed = false
+    this.queue = []
+    this.score?.stop()
+    this.voice?.stop()
+    this.score = this.voice = undefined
+    const now = this.ctx.currentTime
+    this.fallback.gain.cancelScheduledValues(now)
+    this.fallback.gain.value = 0
+    this.music.gain.cancelScheduledValues(now)
+    this.music.gain.value = .19
+  }
+}
+
 export class AudioEngine {
   private ctx?: AudioContext
   private out!: GainNode
@@ -9,11 +114,24 @@ export class AudioEngine {
   private nextMoan = 0
   volume = 0.7
   muted = false
-  private dim = false
+  private paused = false
+  private round?: RoundAudio
+  private cues = new Set<AudioScheduledSourceNode>()
+  begin() {
+    this.round?.start(!this.muted && this.volume > 0)
+  }
+  payoff() {
+    this.round?.payoff(!this.muted && this.volume > 0)
+  }
+  end() {
+    this.round?.stop()
+    for (const cue of this.cues) cue.stop()
+    this.cues.clear()
+  }
   start() {
     if (!window.AudioContext) return
     if (this.ctx) {
-      this.ctx.resume()
+      this.sync()
       return
     }
     const c = (this.ctx = new AudioContext())
@@ -23,6 +141,7 @@ export class AudioEngine {
     comp.connect(c.destination)
     this.out = c.createGain()
     this.out.connect(comp)
+    this.round = new RoundAudio(c, this.out)
     this.sync()
     this.noise = c.createBuffer(1, c.sampleRate * 5, c.sampleRate)
     const data = this.noise.getChannelData(0)
@@ -31,14 +150,6 @@ export class AudioEngine {
     this.bed(2100, 0.11, 'bandpass')
     this.bed(320, 0.21, 'lowpass')
     this.fires = this.bed(128, 0.06, 'lowpass')
-    for (const f of [46, 68.4, 69.1, 91.7]) {
-      const tone = c.createOscillator()
-      const vol = c.createGain()
-      tone.frequency.value = f
-      vol.gain.value = 0.029
-      tone.connect(vol).connect(this.out)
-      tone.start()
-    }
     const siren = c.createOscillator()
     const amp = c.createGain()
     siren.frequency.value = 473
@@ -58,14 +169,18 @@ export class AudioEngine {
     siren.start()
     sweep.start()
   }
-  sync(dim = this.dim) {
-    this.dim = dim
-    if (this.ctx)
-      this.out.gain.setTargetAtTime(
-        this.muted ? 0 : this.volume * (dim ? 0.27 : 1),
-        this.ctx.currentTime,
-        0.035,
-      )
+  sync(paused = this.paused) {
+    this.paused = paused
+    const c = this.ctx
+    if (!c) return
+    const suspended = paused || document.hidden
+    const level = suspended || this.muted ? 0 : this.volume
+    this.out.gain.cancelScheduledValues(c.currentTime)
+    if (level) this.out.gain.setTargetAtTime(level, c.currentTime, .035)
+    else this.out.gain.setValueAtTime(0, c.currentTime)
+    // Suspend the audio clock too, preserving loop position and queued dialogue.
+    if (suspended) void c.suspend()
+    else void c.resume()
   }
   private bed(f: number, v: number, type: BiquadFilterType) {
     const c = this.ctx!
@@ -91,7 +206,7 @@ export class AudioEngine {
     pan = 0,
   ) {
     const c = this.ctx
-    if (!c || this.muted) return
+    if (!c || this.muted || this.paused || document.hidden) return
     const at = c.currentTime + delay
     const gain = c.createGain()
     gain.gain.setValueAtTime(0.0001, at)
@@ -124,6 +239,8 @@ export class AudioEngine {
     param.setValueAtTime(pitch, at)
     param.exponentialRampToValueAtTime(end, at + duration * 0.8)
     node.stop(at + duration + 0.02)
+    this.cues.add(node)
+    node.onended = () => this.cues.delete(node)
   }
   shot(id: number) {
     if (id === 2) {
@@ -153,6 +270,25 @@ export class AudioEngine {
   dodge() {
     this.sound(340, 98, .35, .32)
     this.sound(3800, 250, .27, .22, 'noise', .04)
+  }
+  warn(pan: number, kind: number) {
+    // A rising, directional mask scrape. Lower and slower for the plated hantu.
+    const base = [187, 296, 112][kind]
+    this.sound(base, base * 3.6, .29, .11, 'sawtooth', 0, pan)
+    this.sound(730, 6100, .4, .32, 'noise', .02, pan)
+  }
+  kilat() {
+    this.sound(12400, 380, .34, .81)
+    this.sound(158, 26, .84, .66, 'sine')
+    for (const side of [-1, 1]) {
+      this.sound(8900, 210, .48, .46, 'noise', .055 + side * .03, side * .8)
+      this.sound(1510, 74, .29, .12, 'triangle', .115, side * .74)
+    }
+  }
+  winch() {
+    this.sound(170, 550, 1.25, .082, 'triangle')
+    this.sound(940, 2820, 1.13, .12, 'noise')
+    this.sound(1046, 1046, .32, .087, 'sine', .24)
   }
   thunder() {
     this.sound(3500, 111, 1.32, 0.74)

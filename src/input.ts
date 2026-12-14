@@ -26,7 +26,10 @@ export class Input {
         pause()
         return
       }
-      if (e.code === 'Space') e.preventDefault()
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat) this.tapped = true
+      }
       this.keys.add(e.code)
       if (!e.repeat) action(e.code)
     })
@@ -86,7 +89,7 @@ export class Input {
       stick.children[0].removeAttribute('style')
     }
     const setStick = (e: PointerEvent) => {
-      if (!stick.hasPointerCapture(e.pointerId)) return
+      if (!this.enabled || !stick.hasPointerCapture(e.pointerId)) return
       const rect = stick.getBoundingClientRect()
       this.stick
         .set(((e.clientX - rect.left) * 2) / rect.width - 1, ((e.clientY - rect.top) * 2) / rect.height - 1)
@@ -112,6 +115,7 @@ export class Input {
       }
     }
     $('fire').onpointerdown = (e) => {
+      if (!this.enabled) return
       $('fire').setPointerCapture(e.pointerId)
       this.tapped = this.firing = true
     }
@@ -142,6 +146,7 @@ export class Input {
     this.keys.clear()
     this.firing = this.tapped = false
     this.stick.set(0, 0)
+    $('stick').children[0].removeAttribute('style')
     this.drag = undefined
     if (document.pointerLockElement) document.exitPointerLock()
     this.canvas.style.cursor = 'default'

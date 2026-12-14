@@ -9,6 +9,8 @@ import { StreetMap } from './navigation'
 import type { Input } from './input'
 import type { AudioEngine } from './audio'
 import { $ } from './menu'
+import { Rescue, recovery, windup, nextThreat, canCounter, dashCost, dashBuffer, rescueRadius } from './storm'
+import { StormEffects } from './storm-effects'
 
 const guns = [
   { name: 'Tactical Pulse Rifle', size: 30, cooldown: 0.112, reload: 1.34, damage: 37 },
@@ -30,6 +32,11 @@ export class Game {
   private street: Street
   private horde: Horde
   private fx: Effects
+  private storm: StormEffects
+  private beacon = vec()
+  rescue = new Rescue()
+  private dashRequest = 0
+  private fireRequest = 0
   private map: StreetMap
   private input: Input
   private audio: AudioEngine
@@ -61,6 +68,7 @@ export class Game {
   private lastKill = 0
   private message = 0
   private loot = 0
+  private priority = 0
   private flash = false
   private done = false
   wave = 0
@@ -85,6 +93,7 @@ export class Game {
     this.map = new StreetMap(this.street.blocks)
     this.view = new ChaseCamera(g.camera, this.map)
     this.fx = new Effects(g)
+    this.storm = new StormEffects(g)
     this.horde = new Horde(g)
   }
   get software() {
@@ -95,6 +104,9 @@ export class Game {
     this.g.resize()
   }
   reset() {
+    this.cancelInputs()
+    this.rescue = new Rescue()
+    this.storm.reset()
     this.view.reset()
     this.position.set(this.view.shoulder ? -Math.min(.84, this.g.camera.aspect * .78) : 0, 1.59, 18.5)
     this.freeze = this.evade = this.dashWait = 0
@@ -111,7 +123,7 @@ export class Game {
     this.mag = [30, 8, 1]
     this.reserve = [120, 32, 3]
     this.wave = this.kills = this.nextWave = this.streak = this.cooldown = this.reloading = this.switching = 0
-    this.timer = this.hurt = this.hitmark = this.loot = this.bob = 0
+    this.timer = this.hurt = this.hitmark = this.loot = this.priority = this.bob = 0
     this.newWave()
   }
   private announce(text: string, duration = 1.45, color = 'white') {
@@ -119,18 +131,24 @@ export class Game {
     $('message').textContent = text
     $('message').style.color = color
   }
-  private reward(text: string) {
+  private reward(text: string, urgent = false) {
+    if (this.priority && !urgent) return
+    if (urgent) this.priority = 1.2
     this.loot = 1.92
     $('pickup').textContent = text
     this.audio.reward()
   }
   private newWave() {
     this.wave++
+    this.rescue.begin(this.wave, this.position, this.input.yaw)
+    const { x, z } = this.rescue.site
+    this.beacon.set(x, 0, z)
+    this.storm.deploy(this.beacon)
     this.announce('WAVE ' + pad(this.wave), 2)
     this.remaining = 5 + this.wave * 2
     this.nextEnemy = 1.8
     if (this.wave === 1) {
-      this.horde.list.push(spawn(0, 9.3), spawn(2.7, 5.7), spawn(-2.6, 4.9))
+      this.horde.list.push(spawn(0, 9.3), spawn(2.7, 5.7), spawn(-1.37, 4.9))
       this.remaining -= 3
     } else {
       this.reserve[0] += 36
@@ -164,24 +182,73 @@ export class Game {
       this.view.shoulder = !this.view.shoulder
       this.audio.click()
     }
-    if (code === 'KeyQ' && !this.dashWait && this.stamina >= .28) {
-      this.direction(this.dashDir)
-      if (this.dashDir.lengthSq() < .02) this.dashDir.set(0, 0, 1).applyAxisAngle(T.Object3D.DEFAULT_UP, this.input.yaw)
-      this.dashDir.normalize()
-      this.evade = .34
-      this.dashWait = .86
-      this.stamina -= .28
-      this.audio.dodge()
-    }
+    if (code === 'KeyQ') this.dashRequest = dashBuffer
     let slot = -1
     if (['Digit1', 'Digit2', 'Digit3'].includes(code)) slot = Number(code.at(-1)) - 1
     if (code === 'next' || code === 'previous') slot = (this.slot + (code === 'next' ? 1 : 2)) % 3
     if (slot >= 0 && slot !== this.slot) {
+      this.fireRequest = 0
       this.slot = slot
       this.reloading = 0
       this.switching = 1
       this.cooldown = 0.13
       this.audio.click()
+    }
+  }
+  cancelInputs() {
+    this.dashRequest = this.fireRequest = 0
+  }
+  private dodge(dt: number) {
+    if (!this.dashRequest) return
+    if (this.dashWait || this.stamina < dashCost) {
+      this.dashRequest = tick(this.dashRequest, dt)
+      return
+    }
+    this.dashRequest = 0
+    this.direction(this.dashDir)
+    if (this.dashDir.lengthSq() < .02) this.dashDir.set(0, 0, 1).applyAxisAngle(T.Object3D.DEFAULT_UP, this.input.yaw)
+    this.dashDir.normalize()
+    this.evade = .34
+    this.dashWait = .86
+    this.stamina -= dashCost
+    this.audio.dodge()
+    const target = nextThreat(this.horde.list)
+    if (target && canCounter(target.attack)) {
+      this.stamina += dashCost
+      this.discharge(target.pos, 4.5, target)
+      this.announce('KILAT!', 1, 'var(--ice)')
+      this.audio.payoff()
+    }
+  }
+  private discharge(center: T.Vector3, radius: number, primary?: Enemy) {
+    this.storm.strike(center, radius)
+    this.audio.kilat()
+    this.view.kick(.54)
+    this.freeze = .075
+    for (const enemy of this.horde.list) {
+      if (enemy.dead || from(enemy.pos, center) > radius) continue
+      this.storm.arc(enemy.torso)
+      this.fx.burst(enemy.torso, 0x39dcff, 10, 5)
+      enemy.attack = .56
+      enemy.hit = .78
+      enemy.impulse.subVectors(enemy.pos, center).setY(0).normalize().multiplyScalar(13)
+      this.damage(enemy, !primary || enemy === primary ? 112 : 48, enemy.torso, true)
+    }
+  }
+  private checkRescue(dt: number) {
+    const rescue = this.rescue
+    const result = rescue.update(dt, from(this.position, this.beacon))
+    if (result === 'saved') {
+      this.stamina = 1
+      this.discharge(this.beacon, 8)
+      this.storm.lift()
+      this.audio.winch()
+      this.announce(rescue.name.toUpperCase() + ' SELAMAT', 1.7, 'var(--gold)')
+      this.reward('Lifeline ready  /  Auto-revive', true)
+      this.audio.payoff()
+    } else if (result === 'lost') {
+      this.loot = 1.6
+      $('pickup').textContent = 'Signal lost  /  ' + rescue.name
     }
   }
   private reload() {
@@ -223,10 +290,10 @@ export class Game {
     this.view.update(dt, a, p, this.horde.list, this.sprint, dodge, this.fx.smoke)
     return { moving, dodge }
   }
-  private damage(e: Enemy, amount: number, at: T.Vector3, burn = false) {
+  private damage(e: Enemy, amount: number, at: T.Vector3, indirect = false) {
     if (e.dead) return
     e.hp -= amount
-    if (!burn) {
+    if (!indirect) {
       this.hitmark = 0.132
       e.hit = 1
       const force = (this.slot === 1 ? 2.7 : 3.7) / e.scale
@@ -237,6 +304,7 @@ export class Game {
     if (e.hp > 0) return
     e.dead = 0.001
     this.kills++
+    if (this.kills === 2) this.audio.payoff()
     this.streak = this.timer - this.lastKill < 3.25 ? this.streak + 1 : 1
     this.lastKill = this.timer
     this.onRecord()
@@ -330,6 +398,7 @@ export class Game {
       if (!this.nextEnemy && horde.list.length < 32) this.addEnemy()
     } else if (!horde.list.length) {
       this.nextWave = 4
+      this.rescue.left = Math.min(this.rescue.left, this.nextWave)
       this.announce('WAVE CLEARED', 2.1, 'var(--ice)')
     }
     for (const e of horde.list) {
@@ -355,17 +424,27 @@ export class Game {
       }
       this.map.direction(e.pos, p, dir)
       e.angle = Math.atan2(dir.x, dir.z)
-      const pace = e.speed * (1 - e.hit * .92) * (e.attack > .75 ? .29 : 1)
+      const pace = e.speed * (1 - e.hit * .92) * (e.attack > recovery ? .29 : 1)
       e.phase += dt * (range > 1.22 ? 2.98 * pace : 2.3)
       if (range > 0.95 * e.scale) e.pos.addScaledVector(dir, dt * pace)
-      if (range < 1.38 * e.scale && e.attack === 0) e.attack = 1.05
-      if (before > .75 && e.attack <= .75 && range < 1.58 * e.scale &&
+      if (range < 1.38 * e.scale && e.attack === 0) {
+        e.attack = recovery + windup[e.kind]
+        this.audio.warn(-Math.sin(e.angle - this.input.yaw), e.kind)
+      }
+      if (before > recovery && e.attack <= recovery && range < 1.58 * e.scale &&
         this.hurt < .18 && this.evade <= .04 && e.hit < .42) {
         this.hp = Math.max(0, this.hp - [11, 8, 22][e.kind])
         this.hurt = 1
         this.knockback.subVectors(p, e.pos).setY(0).normalize().multiplyScalar(e.kind === 2 ? 7 : 4)
         this.view.kick(.95)
         this.audio.hurt()
+        if (!this.hp && this.rescue.revive()) {
+          this.hp = 35
+          this.stamina = 1
+          this.discharge(p, 6)
+          this.announce('BANGKIT!', 1.6, 'var(--gold)')
+          this.reward('Lifeline used  /  +35 HP', true)
+        }
       }
       for (const other of horde.list) {
         if (other === e || other.dead) continue
@@ -387,6 +466,7 @@ export class Game {
       Math.min(Math.hypot(p.x - 5, p.z - 5), Math.hypot(p.x + 5, p.z + 7), Math.hypot(p.x + 4, p.z - 29)),
       nearest,
     )
+    if (!this.hp) return
     for (const drop of this.fx.drops) {
       if (from(p, drop.mesh.position) > 1.72) continue
       if (drop.med) {
@@ -447,6 +527,19 @@ export class Game {
       radar.fillStyle = drop.med ? '#ffe287' : '#53faff'
       radar.fillRect((drop.mesh.position.x - p.x) * 6 - 5, (drop.mesh.position.z - p.z) * 6 - 5, 10, 10)
     }
+    if (this.rescue.left) {
+      const scale = Math.min(6, 115 / from(this.beacon, p))
+      radar.translate((this.beacon.x - p.x) * scale, (this.beacon.z - p.z) * scale)
+      radar.strokeStyle = '#ffd457'
+      radar.lineWidth = 4
+      radar.beginPath()
+      radar.arc(0, 0, rescueRadius * 6, 0, p2)
+      radar.moveTo(-7, 0)
+      radar.lineTo(7, 0)
+      radar.moveTo(0, -7)
+      radar.lineTo(0, 7)
+      radar.stroke()
+    }
     radar.restore()
     radar.fillStyle = 'white'
     radar.beginPath()
@@ -455,9 +548,39 @@ export class Game {
     radar.lineTo(10, 10)
     radar.fill()
   }
+  private bearing(point: T.Vector3) {
+    const angle = Math.atan2(point.x - this.position.x, this.position.z - point.z)
+    return 'rotate(' + (angle + this.input.yaw) + 'rad)'
+  }
+  private stormHud(ready: boolean) {
+    const rescue = this.rescue
+    $('lifeline').hidden = !rescue.lifeline
+    $('rescue').hidden = !rescue.left
+    if (rescue.left) {
+      const time = Math.ceil(rescue.left)
+      $('deadline').textContent = time + 's'
+      $('deadline').classList.toggle('urgent', time <= 5)
+      $('bearing').style.transform = this.bearing(this.beacon)
+      $('bearing').hidden = rescue.inside
+      $('call').textContent = rescue.inside
+        ? 'Hold zone • ' + Math.floor(rescue.progress * 100) + '%'
+        : 'Save ' + rescue.name + ' • ' + Math.ceil(from(this.position, this.beacon)) + 'm'
+      $('link').style.transform = 'scaleX(' + rescue.progress + ')'
+    }
+    const threat = nextThreat(this.horde.list)
+    $('threat').hidden = !threat
+    const hot = ready && !!threat && canCounter(threat.attack)
+    $('dodge').classList.toggle('hot', hot)
+    if (threat) {
+      $('arc').style.transform = this.bearing(threat.pos)
+      $('threat').classList.toggle('hot', hot)
+      $('counter').textContent = hot ? (this.input.touch ? '» DODGE' : 'Q DODGE') : ''
+    }
+  }
   private hud() {
     const s = this.slot
-    const ready = this.dashWait === 0 && this.stamina >= .28
+    const ready = this.dashWait === 0 && this.stamina >= dashCost
+    this.stormHud(ready)
     $('dash').classList.toggle('spent', !ready)
     $('dodge').classList.toggle('spent', !ready)
     $('hp').textContent = String(this.hp)
@@ -481,18 +604,18 @@ export class Game {
     $('aim').classList.toggle('hit', this.hitmark > 0)
     $('message').style.opacity = String(Math.min(1, this.message * 3))
     $('pickup').style.opacity = String(Math.min(1, this.loot * 4))
-    $('hint').textContent =
-      this.nextWave > 0
-        ? 'Next wave in ' + Math.ceil(this.nextWave)
-        : this.timer < 6
-          ? this.input.free
-            ? 'Click to shoot  •  Right-drag to turn  •  Q dodge'
-            : this.input.touch
-              ? 'Drag to aim  •  Tap target to fire'
-              : 'WASD move  •  Q dodge  •  V camera  •  R reload'
-          : ''
+    $('hint').textContent = this.hint()
     Array.from($('slots').children).forEach((el, i) => el.classList.toggle('active', i === s))
     this.drawRadar()
+  }
+  private hint() {
+    if (this.nextWave) return 'Next wave in ' + Math.ceil(this.nextWave)
+    if (this.rescue.inside && this.rescue.left) return 'Stay in gold for a lifeline'
+    if (this.timer > 6 || this.priority) return ''
+    if (this.timer > 3) return 'Dodge on gold  •  Call lightning'
+    if (this.input.free) return 'Click to shoot  •  Right-drag to turn  •  Q dodge'
+    if (this.input.touch) return 'Drag to aim  •  Hold crosshair to fire'
+    return 'WASD move  •  Q dodge  •  V camera  •  R reload'
   }
   frame(dt: number, lightning: number) {
     if (this.done) return
@@ -504,6 +627,7 @@ export class Game {
     this.timer += dt
     this.message = tick(this.message, dt)
     this.loot = tick(this.loot, dt)
+    this.priority = tick(this.priority, dt)
     this.hitmark = tick(this.hitmark, dt)
     this.hurt = tick(this.hurt, dt * 1.76)
     this.cooldown = Math.max(-0.04, this.cooldown - dt)
@@ -517,15 +641,22 @@ export class Game {
         this.mag[s] += n
       }
     }
+    this.dodge(dt)
     const { moving, dodge } = this.move(dt)
+    this.checkRescue(dt)
     const a = this.input
-    if (a.firing || a.tapped || a.keys.has('Space')) this.shoot()
-    else this.cooldown = Math.max(0, this.cooldown)
+    if (a.tapped) this.fireRequest = .15
+    if (a.firing || this.fireRequest || a.keys.has('Space')) {
+      if (this.cooldown <= 0 && !this.reloading) {
+        this.shoot()
+        this.fireRequest = 0
+      } else this.fireRequest = tick(this.fireRequest, dt)
+    } else this.cooldown = Math.max(0, this.cooldown)
     a.tapped = false
     this.enemies(this.freeze > 0 ? 0 : dt)
     const env = this.g.effects
     env.clock.value = this.timer
-    env.storm.value = lightning
+    env.storm.value = Math.max(lightning, this.storm.update(dt, this.timer, this.rescue, this.position))
     env.injury.value = this.hurt ** 4
     env.lamp.value = +this.flash
     this.street.update()

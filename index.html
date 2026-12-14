@@ -78,6 +78,10 @@
       <div id="waveBox">
         <small>Wave</small><strong id="wave">01</strong
         ><span><i data-icon="skull"></i><span id="kills">0</span></span>
+        <div id="rescue" hidden>
+          <b id="bearing" aria-hidden="true"></b><span id="call"></span>
+          <span id="deadline"></span><div id="link"></div>
+        </div>
       </div>
       <div id="radarBox"><canvas id="radar" width="268" height="268"></canvas></div>
       <button class="square" id="pause" aria-label="Pause game" title="Pause (Esc)">
@@ -88,6 +92,7 @@
         <div id="bar"><div id="fill"></div></div>
         <div id="sprint"></div>
         <div id="dash"><i data-icon="dash"></i>Dodge <kbd>Q</kbd></div>
+        <div id="lifeline" hidden>+ Lifeline</div>
       </div>
       <div id="weapon">
         <i id="lightStatus" data-icon="sun" hidden></i><small id="weaponName"></small>
@@ -95,6 +100,7 @@
         <div id="slots"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></div>
       </div>
       <div id="aim"><span></span></div>
+      <div id="threat" hidden><div id="arc"></div><b id="counter"></b></div>
       <div id="weaponAction"></div>
       <div id="message" aria-live="polite"></div>
       <div id="pickup"></div>

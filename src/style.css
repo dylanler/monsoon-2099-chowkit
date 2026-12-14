@@ -5,6 +5,7 @@
 :root {
   --pink: #ff2454;
   --ice: #4df5ff;
+  --gold: #ffda72;
   --ink: #050a12;
   --paper: #f3f5f2;
   --line: #b6e8f54d;
@@ -397,6 +398,100 @@ p {
   font-size: 21px;
   color: var(--pink);
 }
+#rescue {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: -4px;
+  width: max(100%, 180px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--gold);
+  background: linear-gradient(100deg, #171415eb, #030512b3);
+  font: 700 16px var(--text);
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  white-space: nowrap;
+}
+#bearing {
+  width: 14px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(50% 0%, 100% 100%, 50% 75%, 0% 100%);
+}
+#deadline {
+  margin-left: auto;
+  color: white;
+  font: 500 13px var(--mono);
+}
+#deadline.urgent {
+  color: #ff778b;
+}
+#link {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: left;
+  background: currentColor;
+  box-shadow: 0 0 8px #ff9402;
+}
+#lifeline {
+  position: absolute;
+  bottom: 100%;
+  color: var(--gold);
+  font: 700 16px var(--text);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+#threat {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: clamp(110px, 19vmin, 186px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  color: var(--pink);
+}
+#arc {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 1px 3px #350307);
+}
+#arc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 5px solid currentColor;
+  border-radius: 50%;
+  clip-path: polygon(10% 0, 50% 50%, 90% 0);
+}
+#threat.hot {
+  color: var(--gold);
+}
+#counter {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  transform: translateX(-50%) skew(-6deg);
+  font: 700 16px var(--text);
+  letter-spacing: .065em;
+  white-space: nowrap;
+  background: #0a0d17e0;
+}
+#counter:not(:empty) {
+  padding: 2px 7px;
+}
+#touch #dodge {
+  transition: none;
+}
+#touch #dodge.hot {
+  color: #15212d;
+  background: var(--gold);
+  box-shadow: 0 0 22px #ffac36a6;
+}
 #pause {
   right: 3.3vw;
 }
@@ -512,6 +607,8 @@ p {
 #pickup {
   top: 72%;
   color: var(--ice);
+  background: #020916b8;
+  padding: 5px 10px;
 }
 #weaponAction {
   top: 59%;
@@ -767,8 +864,16 @@ p {
   font-size: clamp(11px,1vw,15px);
 }
 @media (pointer: coarse) {
-  #dash {
+  #dash, #slots {
     display: none;
+  }
+  #touch .square:not(#fire) {
+    width: 44px;
+    height: 44px;
+  }
+  #pickup {
+    top: 32%;
+    font-size: 12px;
   }
   #dodge {
     bottom: 25%;
@@ -785,11 +890,52 @@ p {
     right: 3.3vw;
   }
   #message {
-    top: 21%;
+    top: max(21%, 154px);
   }
   #hint {
     width: 94%;
     bottom: 14%;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #stick {
+    width: min(26vw, 110px);
+    height: min(26vw, 110px);
+    left: 4%;
+    bottom: 24%;
+  }
+  #hint {
+    bottom: 15.5%;
+    padding: 4px;
+    font-size: 10px;
+  }
+  #weapon {
+    padding-bottom: 0;
+  }
+  #view {
+    top: calc(4vh + 42px);
+    right: 3.3vw;
+  }
+  #dodge {
+    right: calc(5% + 134px);
+  }
+  #lifeline {
+    font-size: 13px;
+  }
+  #health, #weapon {
+    bottom: 3vh;
+  }
+  #bar {
+    width: 36vw;
+  }
+  #weapon strong {
+    font-size: clamp(30px, 5vh, 54px);
+  }
+  #weapon span {
+    font-size: 16px;
+  }
+  #pickup {
+    top: max(30%, 194px);
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -797,6 +943,19 @@ p {
     display: none;
   }
   #dodge {
-    right: calc(6% + 125px);
+    right: calc(6% + 136px);
+  }
+  #message {
+    top: 26%;
+    font-size: 23px;
+  }
+  #rescue {
+    font-size: 14px;
+    width: 162px;
+    padding: 4px 6px;
+  }
+  #pickup {
+    top: 36%;
+    font-size: 11px;
   }
 }
