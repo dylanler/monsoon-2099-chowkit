@@ -249,7 +249,7 @@ export class Game {
       this.discharge(this.beacon, 8)
       this.storm.lift()
       this.audio.winch()
-      this.announce(rescue.name.toUpperCase() + ' SELAMAT', 1.7, 'var(--gold)')
+      this.announce(rescue.name.toUpperCase() + ' IS SAFE', 1.7, 'var(--gold)')
       this.reward('Lifeline ready  /  Auto-revive', true)
       this.audio.payoff()
     } else if (result === 'lost') {
@@ -315,7 +315,7 @@ export class Game {
     this.lastKill = this.timer
     this.onRecord()
     if (this.streak >= 2) {
-      const cry = this.streak >= 5 ? 'TAHAN KL!' : this.streak >= 3 ? 'PADU!' : 'MANTAP!'
+      const cry = this.streak >= 5 ? 'HOLD FAST, KL!' : this.streak >= 3 ? 'ON FIRE!' : 'NICE!'
       this.announce(cry + '  ×' + this.streak, 1.11, 'var(--ice)')
     }
     this.fx.burst(at, 0xff3352, 16, 4.5)
@@ -448,7 +448,7 @@ export class Game {
           this.hp = 35
           this.stamina = 1
           this.discharge(p, 6)
-          this.announce('BANGKIT!', 1.6, 'var(--gold)')
+          this.announce('BACK UP!', 1.6, 'var(--gold)')
           this.reward('Lifeline used  /  +35 HP', true)
         }
       }
